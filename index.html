@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tic-Tac-Toe</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0f0f0f;
+      --surface:   #1a1a1a;
+      --surface2:  #222222;
+      --surface3:  #1e1e1e;
+      --border:    #2e2e2e;
+      --border2:   #3a3a3a;
+      --x-color:   #e05252;
+      --o-color:   #52a8e0;
+      --text:      #c9c9c9;
+      --text-dim:  #777;   /* raised from #555 for AA contrast */
+      --radius:    12px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    /* ── Focus ring (global) ─────────────────────────── */
+    :focus-visible {
+      outline: 2px solid var(--o-color);
+      outline-offset: 3px;
+    }
+
+    /* ── Title ───────────────────────────────────────── */
+    h1 {
+      font-size: 1rem;
+      font-weight: 400;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 28px;
+    }
+
+    /* ── Mode screen ─────────────────────────────────── */
+    #mode-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      animation: fadeIn 0.3s ease;
+    }
+
+    #mode-screen p {
+      font-size: 0.8rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+    }
+
+    .mode-buttons {
+      display: flex;
+      gap: 12px;
+    }
+
+    .btn-mode {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.85rem;
+      padding: 14px 28px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      min-width: 130px;
+    }
+
+    .btn-mode:hover {
+      background: var(--surface2);
+      border-color: var(--border2);
+    }
+
+    .btn-mode:active { transform: scale(0.97); }
+
+    .btn-mode .mode-icon {
+      font-size: 2rem;
+      line-height: 1;
+      /* hide emoji from screen readers — label is on the button */
+      /*aria-hidden: true;*/
+    }
+
+    .btn-mode .mode-label {
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    /* ── Game screen ─────────────────────────────────── */
+    #game-screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 22px;
+      animation: fadeIn 0.3s ease;
+    }
+
+    #game-screen.visible { display: flex; }
+
+    /* ── Scoreboard ──────────────────────────────────── */
+    .scoreboard-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .scoreboard {
+      display: flex;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .score-item {
+      text-align: center;
+      padding: 10px 20px;
+      min-width: 80px;
+    }
+
+    .score-item + .score-item {
+      border-left: 1px solid var(--border);
+    }
+
+    .score-item .label {
+      font-size: 0.62rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+      white-space: nowrap;
+    }
+
+    .score-item .value {
+      font-size: 1.7rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .score-item.p1    .value { color: var(--x-color); }
+    .score-item.draws .value { color: var(--text-dim); }
+    .score-item.p2    .value { color: var(--o-color); }
+
+    /* ── Reset scores button ─────────────────────────── */
+    .btn-reset-scores {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      transition: border-color 0.2s, color 0.2s, transform 0.2s;
+      flex-shrink: 0;
+    }
+
+    .btn-reset-scores:hover {
+      border-color: var(--border2);
+      color: var(--text);
+    }
+
+    .btn-reset-scores:active { transform: rotate(180deg); }
+
+    /* ── Turn indicator ──────────────────────────────── */
+    .turn-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.75rem;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+    }
+
+    .turn-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+
+    .turn-dot.x { background: var(--x-color); }
+    .turn-dot.o { background: var(--o-color); }
+
+    /* ── Status / live region ────────────────────────── */
+    .status {
+      font-size: 0.85rem;
+      letter-spacing: 0.06em;
+      color: var(--text);
+      min-height: 1.2em;
+      text-align: center;
+    }
+
+    /* ── Board ───────────────────────────────────────── */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      width: min(320px, 90vw);
+    }
+
+    /* Cells are <button> for keyboard + screen reader support */
+    .cell {
+      aspect-ratio: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.4rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s, transform 0.1s;
+      user-select: none;
+      /* reset default button styles */
+      font-family: inherit;
+      color: inherit;
+      padding: 0;
+    }
+
+    .cell:hover:not([disabled]) { background: var(--surface2); }
+    .cell:active:not([disabled]) { transform: scale(0.94); }
+
+    .cell[disabled] {
+      cursor: default;
+      /* keep colors readable despite disabled state */
+      opacity: 1;
+    }
+
+    .cell.x { color: var(--x-color); }
+    .cell.o { color: var(--o-color); }
+
+    .cell.winning { background: var(--surface3); }
+    .cell.winning.x { border-color: var(--x-color); color: var(--x-color); }
+    .cell.winning.o { border-color: var(--o-color); color: var(--o-color); }
+
+    @keyframes pop {
+      0%   { transform: scale(0.4); opacity: 0; }
+      70%  { transform: scale(1.15); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .cell .mark {
+      display: inline-block;
+      animation: pop 0.2s ease forwards;
+      /* decorative — text is already in aria-label */
+      /*aria-hidden: true;*/
+    }
+
+    /* ── Bottom buttons ──────────────────────────────── */
+    .bottom-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      font-size: 0.72rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      padding: 8px 18px;
+      border-radius: 99px;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+      font-family: inherit;
+    }
+
+    .btn:hover {
+      border-color: var(--border2);
+      color: var(--text);
+    }
+
+    /* ── Animations ──────────────────────────────────── */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Tooltip (hover + focus) ─────────────────────── */
+    [data-tip] { position: relative; }
+
+    [data-tip]::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #2a2a2a;
+      border: 1px solid var(--border2);
+      color: var(--text);
+      font-size: 0.65rem;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+      padding: 4px 8px;
+      border-radius: 6px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    [data-tip]:hover::after,
+    [data-tip]:focus-visible::after { opacity: 1; }
+
+    /* ── Reduced motion ──────────────────────────────── */
+    @media (prefers-reduced-motion: reduce) {
+      .cell .mark        { animation: none; }
+      #mode-screen       { animation: none; }
+      #game-screen       { animation: none; }
+      .btn-reset-scores:active { transform: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Tic&#8209;Tac&#8209;Toe</h1>
+
+  <!-- ── Mode selection screen ─────────────────────────── -->
+  <div id="mode-screen" role="region" aria-label="Selección de modo de juego">
+    <p id="mode-heading">Elige modo de juego</p>
+    <div class="mode-buttons" role="group" aria-labelledby="mode-heading">
+      <button class="btn-mode" id="btn-vs-machine">
+        <span class="mode-icon" aria-hidden="true">🤖</span>
+        <span>vs Máquina</span>
+        <span class="mode-label">Tú vs CPU</span>
+      </button>
+      <button class="btn-mode" id="btn-vs-player">
+        <span class="mode-icon" aria-hidden="true">👥</span>
+        <span>2 Jugadores</span>
+        <span class="mode-label">Local</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── Game screen ───────────────────────────────────── -->
+  <div id="game-screen" role="region" aria-label="Partida en curso">
+
+    <!-- Scoreboard + reset icon -->
+    <div class="scoreboard-wrap">
+      <div class="scoreboard" role="region" aria-label="Marcador">
+        <div class="score-item p1">
+          <div class="label" id="label-p1">X</div>
+          <div class="value" id="score-p1" aria-live="polite" aria-atomic="true">0</div>
+        </div>
+        <div class="score-item draws">
+          <div class="label">Empates</div>
+          <div class="value" id="score-draws" aria-live="polite" aria-atomic="true">0</div>
+        </div>
+        <div class="score-item p2">
+          <div class="label" id="label-p2">O</div>
+          <div class="value" id="score-p2" aria-live="polite" aria-atomic="true">0</div>
+        </div>
+      </div>
+
+      <button
+        class="btn-reset-scores"
+        id="btn-reset-scores"
+        data-tip="Reiniciar marcador"
+        aria-label="Reiniciar marcador"
+      >⟳</button>
+    </div>
+
+    <!-- Turn indicator (polite live region) -->
+    <div class="turn-bar" aria-live="polite" aria-atomic="true">
+      <div class="turn-dot" id="turn-dot" aria-hidden="true"></div>
+      <span id="turn-text"></span>
+    </div>
+
+    <!-- Status message (assertive for game-over announcements) -->
+    <p
+      class="status"
+      id="status"
+      role="status"
+      aria-live="assertive"
+      aria-atomic="true"
+    ></p>
+
+    <!-- Board -->
+    <div
+      class="board"
+      id="board"
+      role="grid"
+      aria-label="Tablero de juego"
+    >
+      <!-- Cells rendered as <button> for full keyboard + AT support -->
+      <button class="cell" data-index="0" aria-label="Fila 1, columna 1 — vacía"></button>
+      <button class="cell" data-index="1" aria-label="Fila 1, columna 2 — vacía"></button>
+      <button class="cell" data-index="2" aria-label="Fila 1, columna 3 — vacía"></button>
+      <button class="cell" data-index="3" aria-label="Fila 2, columna 1 — vacía"></button>
+      <button class="cell" data-index="4" aria-label="Fila 2, columna 2 — vacía"></button>
+      <button class="cell" data-index="5" aria-label="Fila 2, columna 3 — vacía"></button>
+      <button class="cell" data-index="6" aria-label="Fila 3, columna 1 — vacía"></button>
+      <button class="cell" data-index="7" aria-label="Fila 3, columna 2 — vacía"></button>
+      <button class="cell" data-index="8" aria-label="Fila 3, columna 3 — vacía"></button>
+    </div>
+
+    <!-- Bottom actions -->
+    <div class="bottom-actions">
+      <button class="btn" id="btn-new-game">Nueva partida</button>
+      <button class="btn" id="btn-change-mode">Cambiar modo</button>
+    </div>
+
+  </div>
+
+  <script>
+    // ── Constants ──────────────────────────────────────────
+    const X = 'X', O = 'O';
+    const WINS = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+
+    // Cell position labels for aria-label
+    const CELL_LABELS = [
+      'Fila 1, columna 1',
+      'Fila 1, columna 2',
+      'Fila 1, columna 3',
+      'Fila 2, columna 1',
+      'Fila 2, columna 2',
+      'Fila 2, columna 3',
+      'Fila 3, columna 1',
+      'Fila 3, columna 2',
+      'Fila 3, columna 3',
+    ];
+
+    // ── State ──────────────────────────────────────────────
+    let board, gameOver, currentTurn, mode;
+    // mode: 'machine' | 'two'
+    let scores = { p1: 0, p2: 0, draws: 0 };
+
+    // ── DOM refs ───────────────────────────────────────────
+    const modeScreen = document.getElementById('mode-screen');
+    const gameScreen = document.getElementById('game-screen');
+    const boardEl    = document.getElementById('board');
+    const statusEl   = document.getElementById('status');
+    const turnDot    = document.getElementById('turn-dot');
+    const turnText   = document.getElementById('turn-text');
+    const labelP1    = document.getElementById('label-p1');
+    const labelP2    = document.getElementById('label-p2');
+    const scoreP1    = document.getElementById('score-p1');
+    const scoreP2    = document.getElementById('score-p2');
+    const scoreDraws = document.getElementById('score-draws');
+
+    // ── Mode selection ─────────────────────────────────────
+    document.getElementById('btn-vs-machine').addEventListener('click', () => startMode('machine'));
+    document.getElementById('btn-vs-player').addEventListener('click',  () => startMode('two'));
+
+    function startMode(m) {
+      mode   = m;
+      scores = { p1: 0, p2: 0, draws: 0 };
+
+      labelP1.textContent = mode === 'machine' ? 'Máquina (X)' : 'Jugador 1 (X)';
+      labelP2.textContent = mode === 'machine' ? 'Tú (O)'      : 'Jugador 2 (O)';
+
+      updateScoreDisplay();
+
+      modeScreen.style.display = 'none';
+      gameScreen.classList.add('visible');
+
+      initGame();
+    }
+
+    // ── Init a new game round ──────────────────────────────
+    function initGame() {
+      board       = Array(9).fill(null);
+      gameOver    = false;
+      currentTurn = X;
+
+      // Reset all cells
+      document.querySelectorAll('.cell').forEach((c, i) => {
+        c.innerHTML  = '';
+        c.className  = 'cell';
+        c.disabled   = false;
+        c.setAttribute('aria-label', `${CELL_LABELS[i]} — vacía`);
+        c.setAttribute('aria-pressed', 'false');
+      });
+
+      setStatus('');
+
+      if (mode === 'machine') {
+        updateTurnBar(X, 'La máquina abre con el centro…');
+        // Disable board during machine's opening move
+        setBoardDisabled(true);
+        setTimeout(() => {
+          placeMove(4, X);
+          setBoardDisabled(false);
+          if (!gameOver) updateTurnBar(O, 'Tu turno — coloca una O');
+        }, 500);
+      } else {
+        updateTurnBar(X, 'Turno de Jugador 1 — coloca una X');
+      }
+    }
+
+    // ── Place a mark ───────────────────────────────────────
+    function placeMove(index, player) {
+      board[index] = player;
+
+      const cell  = document.querySelector(`.cell[data-index="${index}"]`);
+      const label = player === X
+        ? (mode === 'machine' ? 'Máquina' : 'Jugador 1')
+        : (mode === 'machine' ? 'Tú'      : 'Jugador 2');
+
+      cell.classList.add(player.toLowerCase());
+      cell.innerHTML = `<span class="mark" aria-hidden="true">${player}</span>`;
+      cell.disabled  = true;
+      cell.setAttribute('aria-label', `${CELL_LABELS[index]} — ${label} (${player})`);
+      cell.setAttribute('aria-pressed', 'true');
+
+      currentTurn = player === X ? O : X;
+
+      const result = evaluate();
+      if (result) { endGame(result); }
+    }
+
+    // ── Disable / enable all cells ─────────────────────────
+    function setBoardDisabled(disabled) {
+      document.querySelectorAll('.cell').forEach(c => {
+        if (!board[+c.dataset.index]) c.disabled = disabled;
+      });
+    }
+
+    // ── Board click ────────────────────────────────────────
+    boardEl.addEventListener('click', e => {
+      const cell = e.target.closest('.cell');
+      if (!cell || gameOver || cell.disabled) return;
+      const idx = +cell.dataset.index;
+      if (board[idx]) return;
+
+      if (mode === 'machine') {
+        if (currentTurn !== O) return;
+        placeMove(idx, O);
+        if (gameOver) return;
+
+        updateTurnBar(X, 'La máquina piensa…');
+        setBoardDisabled(true);
+        setTimeout(() => {
+          const best = minimax(board, 0, true);
+          placeMove(best.index, X);
+          setBoardDisabled(false);
+          if (!gameOver) updateTurnBar(O, 'Tu turno — coloca una O');
+        }, 320);
+
+      } else {
+        const player = currentTurn;
+        placeMove(idx, player);
+        if (gameOver) return;
+        const next = currentTurn;
+        const name = next === X ? 'Jugador 1' : 'Jugador 2';
+        updateTurnBar(next, `Turno de ${name} — coloca una ${next}`);
+      }
+    });
+
+    // ── Minimax ────────────────────────────────────────────
+    function minimax(state, depth, isMaximizing) {
+      const winner = checkWinner(state);
+      if (winner === X) return { score:  10 - depth };
+      if (winner === O) return { score: -10 + depth };
+      if (state.every(v => v)) return { score: 0 };
+
+      const available = state.reduce((acc, v, i) => { if (!v) acc.push(i); return acc; }, []);
+      let best = isMaximizing
+        ? { score: -Infinity, index: null }
+        : { score:  Infinity, index: null };
+
+      for (const i of available) {
+        const next = [...state];
+        next[i] = isMaximizing ? X : O;
+        const res = minimax(next, depth + 1, !isMaximizing);
+        res.index = i;
+        if (isMaximizing ? res.score > best.score : res.score < best.score) best = res;
+      }
+      return best;
+    }
+
+    // ── Check winner ───────────────────────────────────────
+    function checkWinner(state) {
+      for (const [a, b, c] of WINS) {
+        if (state[a] && state[a] === state[b] && state[a] === state[c]) return state[a];
+      }
+      return null;
+    }
+
+    // ── Evaluate board ─────────────────────────────────────
+    function evaluate() {
+      const winner = checkWinner(board);
+      if (winner) {
+        const combo = WINS.find(([a, b, c]) =>
+          board[a] === winner && board[b] === winner && board[c] === winner
+        );
+        return { winner, combo };
+      }
+      if (board.every(v => v)) return { winner: 'draw' };
+      return null;
+    }
+
+    // ── End game ───────────────────────────────────────────
+    function endGame(result) {
+      gameOver = true;
+      setBoardDisabled(true);
+
+      if (result.winner === 'draw') {
+        scores.draws++;
+        setStatus('¡Empate!');
+        updateTurnBar(null, '');
+      } else if (result.winner === X) {
+        scores.p1++;
+        setStatus(mode === 'machine' ? 'La máquina gana. 🤖' : '¡Gana el Jugador 1! 🎉');
+        highlight(result.combo, 'x');
+        updateTurnBar(null, '');
+      } else {
+        scores.p2++;
+        setStatus(mode === 'machine' ? '¡Ganaste! 🎉' : '¡Gana el Jugador 2! 🎉');
+        highlight(result.combo, 'o');
+        updateTurnBar(null, '');
+      }
+
+      updateScoreDisplay();
+    }
+
+    // ── Highlight winning cells ────────────────────────────
+    function highlight(combo, cls) {
+      combo.forEach(i => {
+        document.querySelector(`.cell[data-index="${i}"]`).classList.add('winning', cls);
+      });
+    }
+
+    // ── UI helpers ─────────────────────────────────────────
+    function setStatus(msg) {
+      statusEl.textContent = msg;
+    }
+
+    function updateTurnBar(player, msg) {
+      turnDot.className   = 'turn-dot' + (player ? ' ' + player.toLowerCase() : '');
+      turnText.textContent = msg;
+    }
+
+    function updateScoreDisplay() {
+      scoreP1.textContent    = scores.p1;
+      scoreP2.textContent    = scores.p2;
+      scoreDraws.textContent = scores.draws;
+    }
+
+    // ── Reset scores button ────────────────────────────────
+    document.getElementById('btn-reset-scores').addEventListener('click', () => {
+      scores = { p1: 0, p2: 0, draws: 0 };
+      updateScoreDisplay();
+    });
+
+    // ── New game button ────────────────────────────────────
+    document.getElementById('btn-new-game').addEventListener('click', initGame);
+
+    // ── Change mode button ─────────────────────────────────
+    document.getElementById('btn-change-mode').addEventListener('click', () => {
+      gameScreen.classList.remove('visible');
+      modeScreen.style.display = 'flex';
+    });
+  </script>
+</body>
+</html>
